@@ -27,12 +27,12 @@ A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + Co
 
 ## M0 — Toolchain & Scaffold
 
-- [ ] Install Rust via `rustup` (user-local, no root) with `rust-toolchain.toml` pinning stable + fmt/clippy.
-- [ ] Ensure Tauri Linux dev deps (webkit2gtk-4.1, gtk3, libsoup3, librsvg2, appindicator).
-- [ ] Scaffold Tauri 2 + Vite `vanilla-ts`.
-- [ ] Mount CodeMirror 6 in the window; app opens and renders an editable buffer.
-- [ ] `npm run build` (frontend) and `cargo check` (backend) pass.
-- [ ] Commit + push **M0**.
+- [x] Install Rust via `rustup` (user-local, no root) with `rust-toolchain.toml` pinning stable + fmt/clippy.
+- [x] Ensure Tauri Linux dev deps (webkit2gtk-4.1, gtk3, libsoup3, librsvg2, appindicator).
+- [x] Scaffold Tauri 2 + Vite `vanilla-ts`.
+- [x] Mount CodeMirror 6 in the window; app opens and renders an editable buffer.
+- [x] `npm run build` (frontend) and `cargo check` (backend) pass.
+- [x] Commit + push **M0**.
 
 ## M1 — Workspace Core
 
@@ -84,8 +84,8 @@ A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + Co
 
 | Milestone | Commit | Date |
 |---|---|---|
-| plan | _(pending)_ | |
-| M0 | | |
+| plan | `ee6e79c` | 2026-12-14 |
+| M0 | _(this commit)_ | 2026-12-14 |
 | M1 | | |
 | M2 | | |
 | M3 | | |
