@@ -1,0 +1,98 @@
+# limeCode — Build Plan
+
+A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + CodeMirror 6.
+
+**Rule:** every milestone below is completed, then committed and pushed to `origin/main` before the next begins. Check the box and record the commit hash.
+
+---
+
+## Stack Decisions (locked)
+
+| Layer | Choice |
+|---|---|
+| Shell | Tauri 2 |
+| UI | Vanilla TypeScript + Vite (no framework) |
+| Editor | CodeMirror 6 (`@codemirror/*`) |
+| LSP | Custom JSON-RPC client in Rust (tokio stdio) |
+| Settings | JSON in Tauri app config dir |
+| Packaging | `.deb` + `.AppImage` (build on oldest supported base in CI) |
+
+**Languages (first class):** Rust (`rust-analyzer`), C/C++ (`clangd`), Python (`pyright-langserver` / `pylsp`), HTML/CSS/Markdown/JSON (fallback + optional langservers). All other languages: highlighting via `@codemirror/legacy-modes` + word/snippet completion.
+
+**Performance targets:** cold start < 400 ms · idle RAM < 120 MB · 10 MB file open < 1 s · keystroke < 16 ms.
+
+**Out of scope for v1:** integrated terminal, git status/diff, debugger (fast-follow).
+
+---
+
+## M0 — Toolchain & Scaffold
+
+- [ ] Install Rust via `rustup` (user-local, no root) with `rust-toolchain.toml` pinning stable + fmt/clippy.
+- [ ] Ensure Tauri Linux dev deps (webkit2gtk-4.1, gtk3, libsoup3, librsvg2, appindicator).
+- [ ] Scaffold Tauri 2 + Vite `vanilla-ts`.
+- [ ] Mount CodeMirror 6 in the window; app opens and renders an editable buffer.
+- [ ] `npm run build` (frontend) and `cargo check` (backend) pass.
+- [ ] Commit + push **M0**.
+
+## M1 — Workspace Core
+
+- [ ] Rust commands: `read_dir` (lazy, `.gitignore`-aware via `ignore`), `read_file`, `write_file`.
+- [ ] Open-folder flow + lazy file tree sidebar.
+- [ ] Tabs: open, switch, close, dirty tracking, save / save-as.
+- [ ] Preserve scroll + undo per tab (swap `EditorState`, one `EditorView`).
+- [ ] `notify` file watcher → refresh tree, flag externally-modified files.
+- [ ] Commit + push **M1**.
+
+## M2 — Editor & Themes
+
+- [ ] Extension → language detection; lazy dynamic import of language packs.
+- [ ] Highlighting: Rust, Python, C/C++, HTML, CSS, Markdown, JSON + long-tail legacy modes.
+- [ ] Theme system (dark + light), font size, tab size, word wrap.
+- [ ] Settings persistence in app config dir.
+- [ ] Default keymap (save, tab cycling, palette hooks).
+- [ ] Commit + push **M2**.
+
+## M3 — Language Intelligence (LSP + Fallback)
+
+- [ ] Rust `LspManager`: spawn, initialize, `didOpen`/`didChange`, JSON-RPC `Content-Length` framing with partial-read buffering.
+- [ ] Server discovery from `PATH`: `rust-analyzer`, `clangd`, `pyright-langserver`/`pylsp`, optional web servers.
+- [ ] Completion, hover, `publishDiagnostics` → CM6 completions/lint.
+- [ ] Always-on fallback: document-word (`completeAnyWord`) + snippet completions merged with LSP.
+- [ ] Status-bar indicator when a language has no server; graceful degradation.
+- [ ] Commit + push **M3**.
+
+## M4 — Navigation
+
+- [ ] Background, gitignore-aware file index (cached, debounced).
+- [ ] Ctrl+P fuzzy open with subsequence scoring + match highlight.
+- [ ] Ctrl+Shift+P command palette (open folder, save, save-as, close tab, toggle theme, find).
+- [ ] Status bar: language, LSP state, cursor position, encoding.
+- [ ] Ctrl+F find / replace (CM6 search).
+- [ ] Commit + push **M4**.
+
+## M5 — Packaging, Release & Performance
+
+- [ ] `tauri build` → `.deb` + `.AppImage`; verify AppImage launches (or extracts with `--appimage-extract-and-run`).
+- [ ] Bundle splitting + lazy loading; measure startup, RAM, 10 MB file open against targets.
+- [ ] `rust-toolchain.toml`, `.gitignore`, README (build + run + system deps).
+- [ ] GitHub Actions release workflow: build on pinned older Ubuntu container, upload artifacts on tag.
+- [ ] Final commit + push **M5**.
+
+---
+
+## Commit Log
+
+| Milestone | Commit | Date |
+|---|---|---|
+| plan | _(pending)_ | |
+| M0 | | |
+| M1 | | |
+| M2 | | |
+| M3 | | |
+| M4 | | |
+| M5 | | |
+
+## Notes / Environment
+
+- Ubuntu 26.04, Node 22, 20 cores. GitHub remote over SSH (verified).
+- `sudo` requires an interactive password in the agent context → system dev packages must be installed by the user once.
