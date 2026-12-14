@@ -45,12 +45,12 @@ A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + Co
 
 ## M2 — Editor & Themes
 
-- [ ] Extension → language detection; lazy dynamic import of language packs.
-- [ ] Highlighting: Rust, Python, C/C++, HTML, CSS, Markdown, JSON + long-tail legacy modes.
-- [ ] Theme system (dark + light), font size, tab size, word wrap.
-- [ ] Settings persistence in app config dir.
-- [ ] Default keymap (save, tab cycling, palette hooks).
-- [ ] Commit + push **M2**.
+- [x] Extension → language detection; lazy dynamic import of language packs.
+- [x] Highlighting: Rust, Python, C/C++, HTML, CSS, Markdown, JSON + long-tail legacy modes.
+- [x] Theme system (dark + light), font size, tab size, word wrap.
+- [x] Settings persistence in app config dir.
+- [x] Default keymap (save, tab cycling, palette hooks).
+- [x] Commit + push **M2**.
 
 ## M3 — Language Intelligence (LSP + Fallback)
 
@@ -86,8 +86,8 @@ A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + Co
 |---|---|---|
 | plan | `ee6e79c` | 2026-12-14 |
 | M0 | `fb9a84f` (tag `m0`) | 2026-12-14 |
-| M1 | tag `m1` | 2026-12-14 |
-| M2 | | |
+| M1 | `4a5c778` (tag `m1`) | 2026-12-14 |
+| M2 | tag `m2` | 2026-12-14 |
 | M3 | | |
 | M4 | | |
 | M5 | | |

@@ -1,4 +1,5 @@
 mod fs;
+mod settings;
 mod watcher;
 
 use std::sync::Mutex;
@@ -15,6 +16,8 @@ pub fn run() {
             fs::write_file,
             fs::stat_path,
             fs::startup_target,
+            settings::load_settings,
+            settings::save_settings,
             watcher::watch_workspace,
         ])
         .run(tauri::generate_context!())

@@ -1,13 +1,16 @@
-import { EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, type ViewUpdate } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { oneDark } from "@codemirror/theme-one-dark";
+
+import { languageExtension } from "./languages";
+import type { Settings } from "./settings";
 
 export interface Tab {
   path: string;
   name: string;
   state: EditorState;
-  extensions: Extension[];
+  languageExt: Extension;
   dirty: boolean;
   modifiedMs: number;
   external: boolean;
@@ -20,9 +23,14 @@ export interface EditorCallbacks {
   onActiveChange(tab: Tab | null): void;
 }
 
+function themeExtension(settings: Settings): Extension {
+  return settings.theme === "light" ? [] : oneDark;
+}
+
 /**
  * Owns a single CodeMirror EditorView and swaps EditorState per tab.
- * One view keeps the DOM small; per-tab state preserves undo history.
+ * Global settings live in Compartments so they can be reconfigured on every
+ * tab (including inactive ones) without rebuilding documents.
  */
 export class EditorManager {
   readonly view: EditorView;
@@ -30,21 +38,33 @@ export class EditorManager {
   private order: string[] = [];
   private activePath: string | null = null;
   private callbacks: EditorCallbacks;
+  private settings: Settings;
 
-  constructor(parent: HTMLElement, callbacks: EditorCallbacks) {
+  private themeCompartment = new Compartment();
+  private wrapCompartment = new Compartment();
+  private tabSizeCompartment = new Compartment();
+  private languageCompartment = new Compartment();
+
+  constructor(parent: HTMLElement, callbacks: EditorCallbacks, settings: Settings) {
     this.callbacks = callbacks;
-    this.view = new EditorView({
-      parent,
-      state: EditorState.create({ doc: "", extensions: this.extensions() }),
-    });
+    this.settings = settings;
+    this.view = new EditorView({ parent, state: this.makeState("") });
   }
 
-  private extensions(): Extension[] {
-    return [
-      basicSetup,
-      oneDark,
-      EditorView.updateListener.of((update) => this.handleUpdate(update)),
-    ];
+  private makeState(doc: string, languageExt: Extension = []): EditorState {
+    return EditorState.create({
+      doc,
+      extensions: [
+        basicSetup,
+        this.themeCompartment.of(themeExtension(this.settings)),
+        this.wrapCompartment.of(
+          this.settings.wordWrap ? EditorView.lineWrapping : [],
+        ),
+        this.tabSizeCompartment.of(EditorState.tabSize.of(this.settings.tabSize)),
+        this.languageCompartment.of(languageExt),
+        EditorView.updateListener.of((update) => this.handleUpdate(update)),
+      ],
+    });
   }
 
   private handleUpdate(update: ViewUpdate) {
@@ -64,6 +84,36 @@ export class EditorManager {
       const line = update.state.doc.lineAt(head);
       this.callbacks.onCursor(line.number, head - line.from + 1);
     }
+  }
+
+  /** Reconfigure theme / wrap / tab size on every open tab. */
+  applySettings(settings: Settings) {
+    this.settings = settings;
+    const effects = [
+      this.themeCompartment.reconfigure(themeExtension(settings)),
+      this.wrapCompartment.reconfigure(
+        settings.wordWrap ? EditorView.lineWrapping : [],
+      ),
+      this.tabSizeCompartment.reconfigure(EditorState.tabSize.of(settings.tabSize)),
+    ];
+    for (const tab of this.tabs.values()) {
+      tab.state = tab.state.update({ effects }).state;
+    }
+    if (this.activePath) {
+      const active = this.tabs.get(this.activePath);
+      if (active) this.view.setState(active.state);
+    }
+  }
+
+  async loadLanguage(path: string) {
+    const ext = await languageExtension(path);
+    const tab = this.tabs.get(path);
+    if (!tab) return;
+    tab.languageExt = ext;
+    tab.state = tab.state.update({
+      effects: this.languageCompartment.reconfigure(ext),
+    }).state;
+    if (this.activePath === path) this.view.setState(tab.state);
   }
 
   get active(): Tab | null {
@@ -109,12 +159,11 @@ export class EditorManager {
       this.activate(path);
       return;
     }
-    const extensions = this.extensions();
     const tab: Tab = {
       path,
       name,
-      state: EditorState.create({ doc: content, extensions }),
-      extensions,
+      state: this.makeState(content),
+      languageExt: [],
       dirty: false,
       modifiedMs,
       external: false,
@@ -154,7 +203,7 @@ export class EditorManager {
   setContent(path: string, content: string, modifiedMs: number) {
     const tab = this.tabs.get(path);
     if (!tab) return;
-    const state = EditorState.create({ doc: content, extensions: tab.extensions });
+    const state = this.makeState(content, tab.languageExt);
     tab.state = state;
     tab.dirty = false;
     tab.external = false;
@@ -187,14 +236,13 @@ export class EditorManager {
     if (next) {
       this.activate(next);
     } else {
-      this.view.setState(EditorState.create({ doc: "", extensions: this.extensions() }));
+      this.view.setState(this.makeState(""));
       this.callbacks.onActiveChange(null);
     }
   }
 
   cycle(direction: 1 | -1) {
     if (this.order.length < 2 || !this.activePath) return;
-    // order.length >= 2 guarantees the active path is present.
     const index = this.order.indexOf(this.activePath);
     const next = (index + direction + this.order.length) % this.order.length;
     this.activate(this.order[next]!);

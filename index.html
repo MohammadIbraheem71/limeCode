@@ -33,9 +33,45 @@
         <span id="status-right">
           <span id="status-lang">Plain Text</span>
           <span id="status-pos">Ln 1, Col 1</span>
+          <button id="settings-btn" title="Settings (Ctrl+,)" aria-label="Settings">⚙</button>
         </span>
       </footer>
     </div>
+
+    <div id="settings" class="hidden">
+      <div class="settings-panel" role="dialog" aria-label="Settings">
+        <div class="settings-header">
+          <span>Settings</span>
+          <button id="settings-close" class="icon-btn" title="Close">×</button>
+        </div>
+        <div class="settings-body">
+          <label class="setting-row">
+            <span>Theme</span>
+            <select id="set-theme">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>Font size</span>
+            <input id="set-font" type="number" min="10" max="28" step="1" />
+          </label>
+          <label class="setting-row">
+            <span>Tab size</span>
+            <input id="set-tab" type="number" min="1" max="8" step="1" />
+          </label>
+          <label class="setting-row">
+            <span>Word wrap</span>
+            <input id="set-wrap" type="checkbox" />
+          </label>
+          <label class="setting-row">
+            <span>Autocomplete</span>
+            <input id="set-autocomplete" type="checkbox" />
+          </label>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

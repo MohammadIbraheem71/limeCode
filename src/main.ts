@@ -6,8 +6,15 @@ import { listen } from "@tauri-apps/api/event";
 import { EditorManager, type Tab } from "./editor";
 import { readFile, startupTarget, statPath, watchWorkspace, writeFile } from "./fs";
 import { basename, languageName } from "./lang";
+import {
+  DEFAULT_SETTINGS,
+  loadSettings,
+  saveSettings,
+  type Settings,
+} from "./settings";
 import type { FsChange } from "./types";
 import { FileTree } from "./ui/filetree";
+import { initSettingsUI } from "./ui/settings";
 import { renderTabbar } from "./ui/tabbar";
 import { toast } from "./ui/toast";
 
@@ -24,6 +31,8 @@ const statusPos = document.getElementById("status-pos")!;
 const openFolderBtn = document.getElementById("open-folder")!;
 
 let rootName = "limeCode";
+let settings: Settings = { ...DEFAULT_SETTINGS };
+let settingsTimer: number | undefined;
 
 const tree = new FileTree(treeEl, (path) => void openPath(path));
 
@@ -38,7 +47,23 @@ const editor = new EditorManager(editorEl, {
     renderTabs();
     updateActiveChrome(tab);
   },
-});
+}, settings);
+
+function applySettings(next: Settings, persist = true) {
+  settings = next;
+  document.body.dataset.theme = next.theme;
+  document.documentElement.style.setProperty(
+    "--editor-font-size",
+    `${next.fontSize}px`,
+  );
+  editor.applySettings(next);
+  if (persist) {
+    window.clearTimeout(settingsTimer);
+    settingsTimer = window.setTimeout(() => void saveSettings(next), 250);
+  }
+}
+
+const settingsUi = initSettingsUI(settings, (next) => applySettings(next));
 
 function renderTabs() {
   renderTabbar(
@@ -68,6 +93,7 @@ async function openPath(path: string) {
   try {
     const file = await readFile(path);
     editor.openFile(path, basename(path), file.content, file.modifiedMs);
+    void editor.loadLanguage(path);
   } catch (error) {
     toast(String(error));
   }
@@ -98,6 +124,10 @@ function parentDir(path: string): string {
 }
 
 async function boot() {
+  settings = await loadSettings();
+  applySettings(settings, false);
+  settingsUi.setValues(settings);
+
   try {
     const target = await startupTarget();
     if (!target) return;
@@ -246,6 +276,10 @@ window.addEventListener("keydown", (event) => {
     case "b":
       event.preventDefault();
       toggleSidebar();
+      break;
+    case ",":
+      event.preventDefault();
+      settingsUi.open();
       break;
   }
 });
