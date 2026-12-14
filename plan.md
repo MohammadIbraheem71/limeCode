@@ -2,7 +2,7 @@
 
 A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + CodeMirror 6.
 
-**Rule:** every milestone below is completed, then committed and pushed to `origin/main` before the next begins. Check the box and record the commit hash.
+**Rule:** every milestone below is completed, then committed and pushed to `origin/main` before the next begins. Check the box and record the commit hash. Each milestone is tagged `m0`, `m1`, … and tags are pushed with the branch.
 
 ---
 
@@ -36,12 +36,12 @@ A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + Co
 
 ## M1 — Workspace Core
 
-- [ ] Rust commands: `read_dir` (lazy, `.gitignore`-aware via `ignore`), `read_file`, `write_file`.
-- [ ] Open-folder flow + lazy file tree sidebar.
-- [ ] Tabs: open, switch, close, dirty tracking, save / save-as.
-- [ ] Preserve scroll + undo per tab (swap `EditorState`, one `EditorView`).
-- [ ] `notify` file watcher → refresh tree, flag externally-modified files.
-- [ ] Commit + push **M1**.
+- [x] Rust commands: `read_dir` (lazy, `.gitignore`-aware via `ignore`), `read_file`, `write_file`.
+- [x] Open-folder flow + lazy file tree sidebar.
+- [x] Tabs: open, switch, close, dirty tracking, save / save-as.
+- [x] Preserve scroll + undo per tab (swap `EditorState`, one `EditorView`).
+- [x] `notify` file watcher → refresh tree, flag externally-modified files.
+- [x] Commit + push **M1**.
 
 ## M2 — Editor & Themes
 
@@ -85,8 +85,8 @@ A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + Co
 | Milestone | Commit | Date |
 |---|---|---|
 | plan | `ee6e79c` | 2026-12-14 |
-| M0 | _(this commit)_ | 2026-12-14 |
-| M1 | | |
+| M0 | `fb9a84f` (tag `m0`) | 2026-12-14 |
+| M1 | tag `m1` | 2026-12-14 |
 | M2 | | |
 | M3 | | |
 | M4 | | |

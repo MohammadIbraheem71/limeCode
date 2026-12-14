@@ -7,7 +7,27 @@
   </head>
   <body>
     <div id="app">
-      <main id="editor"></main>
+      <aside id="sidebar">
+        <div id="sidebar-header">
+          <span id="workspace-name">No folder</span>
+          <button id="open-folder" title="Open Folder (Ctrl+O)">Open</button>
+        </div>
+        <div id="file-tree"></div>
+      </aside>
+      <div id="sidebar-resizer"></div>
+
+      <section id="main">
+        <div id="tabbar"></div>
+        <div id="editor-wrap">
+          <main id="editor"></main>
+          <div id="empty-state">
+            <div class="logo">lime<span>Code</span></div>
+            <div class="hint">Ctrl+O &nbsp;open a folder</div>
+            <div class="hint">Ctrl+S &nbsp;save &nbsp;·&nbsp; Ctrl+W &nbsp;close tab &nbsp;·&nbsp; Ctrl+B &nbsp;sidebar</div>
+          </div>
+        </div>
+      </section>
+
       <footer id="statusbar">
         <span id="status-left">limeCode</span>
         <span id="status-right">
