@@ -94,7 +94,7 @@ ocr_dark_band() {
 # Pick the largest matching window so mouse coordinates target the real one.
 find_window() {
   local best="" best_area=0 id area geom w h
-  for id in $(xdotool search --name '^limeCode$' 2>/dev/null); do
+  for id in $(xdotool search --name 'limeCode' 2>/dev/null); do
     geom=$(xdotool getwindowgeometry --shell "$id" 2>/dev/null) || continue
     w=$(sed -n 's/^WIDTH=//p' <<<"$geom")
     h=$(sed -n 's/^HEIGHT=//p' <<<"$geom")

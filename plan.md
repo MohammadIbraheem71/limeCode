@@ -72,11 +72,11 @@ A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + Co
 
 ## M5 — Packaging, Release & Performance
 
-- [ ] `tauri build` → `.deb` + `.AppImage`; verify AppImage launches (or extracts with `--appimage-extract-and-run`).
-- [ ] Bundle splitting + lazy loading; measure startup, RAM, 10 MB file open against targets.
-- [ ] `rust-toolchain.toml`, `.gitignore`, README (build + run + system deps).
-- [ ] GitHub Actions release workflow: build on pinned older Ubuntu container, upload artifacts on tag.
-- [ ] Final commit + push **M5**.
+- [x] `tauri build` → `.deb` + `.AppImage`; verify AppImage launches (or extracts with `--appimage-extract-and-run`).
+- [x] Bundle splitting + lazy loading; measure startup, RAM, 10 MB file open against targets.
+- [x] `rust-toolchain.toml`, `.gitignore`, README (build + run + system deps).
+- [x] GitHub Actions release workflow: build on pinned older Ubuntu container, upload artifacts on tag.
+- [x] Final commit + push **M5**.
 
 ---
 
@@ -89,11 +89,14 @@ A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + Co
 | M1 | `4a5c778` (tag `m1`) | 2026-12-14 |
 | M2 | `16a52d3` (tag `m2`) | 2026-12-14 |
 | M3 | `b02d4c1` (tag `m3`) | 2026-12-21 |
-| M4 | tag `m4` | 2026-12-21 |
-| M5 | | |
+| M4 | `4d946f2` (tag `m4`) | 2026-12-21 |
+| M5 | `816d299` (tag `m5`) | 2026-12-21 |
 
 ## Notes / Environment
 
 - Ubuntu 26.04, Node 22, 20 cores. GitHub remote over SSH (verified).
 - `sudo` requires an interactive password in the agent context → system dev packages must be installed by the user once.
 - `./scripts/smoke.sh` runs a headless E2E in `limecode-test`: mock `rust-analyzer` verifies completion, hover, diagnostics, save, and file watching; a second run without a server verifies the offline fallback; a final workspace run checks fuzzy open, commands, theme toggle, find, and status-bar encoding.
+- Release bundles: `limeCode_0.1.0_amd64.deb` (2.99 MiB) and `limeCode_0.1.0_amd64.AppImage` (77.98 MiB), built on Ubuntu 24.04. `./scripts/verify-bundle.sh` extracts the AppImage and opens a file in a headless window.
+- Frontend split: 452 KB main chunk (146 KB gzip); language packs are lazy chunks loaded on demand.
+- Headless performance (`./scripts/perf.sh`, Xvfb + software rendering, OCR-based readiness): cold window 341 ms; small-file tab 2.5 s; idle RSS 398 MB / PSS 240 MB; 10 MB tab 2.6 s, RSS 488 MB / PSS 332 MB. The cold-start target is met; RAM and large-file targets are missed in this software-rendered container and are documented as follow-up work.
