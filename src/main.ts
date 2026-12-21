@@ -6,6 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { EditorManager, type Tab } from "./editor";
 import { readFile, startupTarget, statPath, watchWorkspace, writeFile } from "./fs";
 import { basename, languageName } from "./lang";
+import { LspBridge, lspLanguageId, type LspStatus } from "./lsp";
 import {
   DEFAULT_SETTINGS,
   loadSettings,
@@ -28,11 +29,24 @@ const emptyState = document.getElementById("empty-state")!;
 const statusLeft = document.getElementById("status-left")!;
 const statusLang = document.getElementById("status-lang")!;
 const statusPos = document.getElementById("status-pos")!;
+const statusLsp = document.getElementById("status-lsp")!;
 const openFolderBtn = document.getElementById("open-folder")!;
 
 let rootName = "limeCode";
+let workspaceRoot: string | null = null;
 let settings: Settings = { ...DEFAULT_SETTINGS };
 let settingsTimer: number | undefined;
+
+const lsp = new LspBridge();
+const lspStatus = new Map<string, LspStatus>();
+
+lsp.onStatus = (status) => {
+  lspStatus.set(status.language, status);
+  updateLspStatus();
+};
+lsp.onDiagnostics = (path, diagnostics) => {
+  editor.applyDiagnostics(path, diagnostics);
+};
 
 const tree = new FileTree(treeEl, (path) => void openPath(path));
 
@@ -47,7 +61,10 @@ const editor = new EditorManager(editorEl, {
     renderTabs();
     updateActiveChrome(tab);
   },
-}, settings);
+  onDocChange(path, content) {
+    lsp.change(path, content);
+  },
+}, settings, lsp);
 
 function applySettings(next: Settings, persist = true) {
   settings = next;
@@ -83,6 +100,44 @@ function renderTabs() {
 function updateActiveChrome(tab: Tab | null) {
   statusLang.textContent = tab ? languageName(tab.path) : "Plain Text";
   tree.setActive(tab?.path ?? null);
+  updateLspStatus();
+}
+
+function updateLspStatus() {
+  const tab = editor.active;
+  const languageId = tab ? lspLanguageId(tab.path) : null;
+  if (!tab || !languageId) {
+    statusLsp.classList.add("hidden");
+    return;
+  }
+
+  statusLsp.classList.remove("hidden");
+  const reason = lsp.offlineReason(tab.path);
+  if (reason) {
+    statusLsp.textContent = "LSP: offline";
+    statusLsp.dataset.state = "offline";
+    statusLsp.title = reason;
+    return;
+  }
+
+  const status = lspStatus.get(languageId);
+  if (status?.state === "ready") {
+    statusLsp.textContent = "LSP: ready";
+    statusLsp.dataset.state = "ready";
+    statusLsp.title = `${languageId} (${status.detail})`;
+  } else if (status?.state === "error" || status?.state === "missing") {
+    statusLsp.textContent = "LSP: offline";
+    statusLsp.dataset.state = "offline";
+    statusLsp.title = status.detail;
+  } else {
+    statusLsp.textContent = "LSP: starting…";
+    statusLsp.dataset.state = "starting";
+    statusLsp.title = `${languageId} is starting`;
+  }
+}
+
+function documentRoot(path: string): string {
+  return workspaceRoot ?? parentDir(path);
 }
 
 async function openPath(path: string) {
@@ -94,12 +149,14 @@ async function openPath(path: string) {
     const file = await readFile(path);
     editor.openFile(path, basename(path), file.content, file.modifiedMs);
     void editor.loadLanguage(path);
+    void lsp.open(path, documentRoot(path), file.content);
   } catch (error) {
     toast(String(error));
   }
 }
 
 async function setWorkspace(folder: string) {
+  workspaceRoot = folder;
   rootName = basename(folder) || folder;
   workspaceNameEl.textContent = rootName;
   statusLeft.textContent = rootName;
@@ -157,8 +214,11 @@ async function saveActive(saveAs = false) {
   try {
     const modifiedMs = await writeFile(path, content);
     if (path !== tab.path) {
+      lsp.close(tab.path);
       editor.rename(tab.path, path, basename(path));
       tree.setActive(path);
+      void editor.loadLanguage(path);
+      void lsp.open(path, documentRoot(path), content);
     }
     editor.markSaved(path, modifiedMs);
     toast(`Saved ${basename(path)}`);
@@ -180,6 +240,7 @@ async function closeTab(path: string) {
     });
     if (!discard) return;
   }
+  lsp.close(path);
   editor.close(path);
 }
 
@@ -210,6 +271,7 @@ async function applyChanges() {
       try {
         const file = await readFile(tab.path);
         editor.setContent(tab.path, file.content, file.modifiedMs);
+        lsp.change(tab.path, file.content);
       } catch {
         // File may have been deleted mid-flight; leave the buffer as-is.
       }

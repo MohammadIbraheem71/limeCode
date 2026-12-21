@@ -114,11 +114,11 @@ pub async fn read_file(path: String) -> Result<FileContents, String> {
 pub async fn write_file(path: String, content: String) -> Result<u64, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let target = Path::new(&path);
-        if let Some(parent) = target.parent() {
-            if !parent.as_os_str().is_empty() && !parent.exists() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| format!("{}: {e}", parent.display()))?;
-            }
+        if let Some(parent) = target.parent()
+            && !parent.as_os_str().is_empty()
+            && !parent.exists()
+        {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
         std::fs::write(target, content.as_bytes()).map_err(|e| format!("{path}: {e}"))?;
         let meta = std::fs::metadata(target).map_err(|e| format!("{path}: {e}"))?;

@@ -54,12 +54,12 @@ A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + Co
 
 ## M3 — Language Intelligence (LSP + Fallback)
 
-- [ ] Rust `LspManager`: spawn, initialize, `didOpen`/`didChange`, JSON-RPC `Content-Length` framing with partial-read buffering.
-- [ ] Server discovery from `PATH`: `rust-analyzer`, `clangd`, `pyright-langserver`/`pylsp`, optional web servers.
-- [ ] Completion, hover, `publishDiagnostics` → CM6 completions/lint.
-- [ ] Always-on fallback: document-word (`completeAnyWord`) + snippet completions merged with LSP.
-- [ ] Status-bar indicator when a language has no server; graceful degradation.
-- [ ] Commit + push **M3**.
+- [x] Rust `LspManager`: spawn, initialize, `didOpen`/`didChange`, JSON-RPC `Content-Length` framing with partial-read buffering.
+- [x] Server discovery from `PATH`: `rust-analyzer`, `clangd`, `pyright-langserver`/`pylsp`, optional web servers.
+- [x] Completion, hover, `publishDiagnostics` → CM6 completions/lint.
+- [x] Always-on fallback: document-word (`completeAnyWord`) + snippet completions merged with LSP.
+- [x] Status-bar indicator when a language has no server; graceful degradation.
+- [x] Commit + push **M3**.
 
 ## M4 — Navigation
 
@@ -87,8 +87,8 @@ A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + Co
 | plan | `ee6e79c` | 2026-12-14 |
 | M0 | `fb9a84f` (tag `m0`) | 2026-12-14 |
 | M1 | `4a5c778` (tag `m1`) | 2026-12-14 |
-| M2 | tag `m2` | 2026-12-14 |
-| M3 | | |
+| M2 | `16a52d3` (tag `m2`) | 2026-12-14 |
+| M3 | tag `m3` | 2026-12-21 |
 | M4 | | |
 | M5 | | |
 
@@ -96,3 +96,4 @@ A blazing-fast, lightweight desktop IDE: Tauri 2 (Rust) + Vite + TypeScript + Co
 
 - Ubuntu 26.04, Node 22, 20 cores. GitHub remote over SSH (verified).
 - `sudo` requires an interactive password in the agent context → system dev packages must be installed by the user once.
+- `./scripts/smoke.sh` runs a headless E2E in `limecode-test`: mock `rust-analyzer` verifies completion, hover, diagnostics, save, and file watching; a second run without a server verifies the offline fallback.

@@ -535,3 +535,57 @@ body[data-theme="light"] .toast {
   height: 16px;
   accent-color: var(--accent);
 }
+
+/* ---------- Language intelligence ---------- */
+
+#status-lsp {
+  cursor: default;
+}
+
+#status-lsp[data-state="ready"] {
+  color: var(--accent);
+}
+
+#status-lsp[data-state="offline"] {
+  color: var(--warn);
+}
+
+#status-lsp[data-state="starting"] {
+  color: var(--muted);
+}
+
+#status-lsp.hidden {
+  display: none;
+}
+
+.cm-tooltip {
+  background: var(--bg-deep);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+.cm-lsp-hover {
+  max-width: 560px;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+}
+
+.cm-completionIcon {
+  opacity: 0.7;
+}
+
+.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--accent-soft);
+  color: var(--fg-strong);
+}
+
+body[data-theme="light"] .cm-tooltip {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.15);
+}

@@ -1,9 +1,13 @@
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, type ViewUpdate } from "@codemirror/view";
+import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { basicSetup } from "codemirror";
 import { oneDark } from "@codemirror/theme-one-dark";
 
+import { intelligenceExtension } from "./completion";
+import { extensionOf } from "./lang";
 import { languageExtension } from "./languages";
+import { isLspSupported, type LspBridge, type LspDiagnostic } from "./lsp";
 import type { Settings } from "./settings";
 
 export interface Tab {
@@ -21,6 +25,7 @@ export interface EditorCallbacks {
   onDirtyChange(path: string, dirty: boolean): void;
   onCursor(line: number, col: number): void;
   onActiveChange(tab: Tab | null): void;
+  onDocChange(path: string, content: string): void;
 }
 
 function themeExtension(settings: Settings): Extension {
@@ -44,14 +49,27 @@ export class EditorManager {
   private wrapCompartment = new Compartment();
   private tabSizeCompartment = new Compartment();
   private languageCompartment = new Compartment();
+  private intelligenceCompartment = new Compartment();
+  private diagnostics = new Map<string, LspDiagnostic[]>();
+  private bridge: LspBridge;
 
-  constructor(parent: HTMLElement, callbacks: EditorCallbacks, settings: Settings) {
+  constructor(
+    parent: HTMLElement,
+    callbacks: EditorCallbacks,
+    settings: Settings,
+    bridge: LspBridge,
+  ) {
     this.callbacks = callbacks;
     this.settings = settings;
+    this.bridge = bridge;
     this.view = new EditorView({ parent, state: this.makeState("") });
   }
 
-  private makeState(doc: string, languageExt: Extension = []): EditorState {
+  private makeState(
+    doc: string,
+    languageExt: Extension = [],
+    path: string | null = null,
+  ): EditorState {
     return EditorState.create({
       doc,
       extensions: [
@@ -62,9 +80,19 @@ export class EditorManager {
         ),
         this.tabSizeCompartment.of(EditorState.tabSize.of(this.settings.tabSize)),
         this.languageCompartment.of(languageExt),
+        this.intelligenceCompartment.of(this.intelligenceFor(path)),
         EditorView.updateListener.of((update) => this.handleUpdate(update)),
       ],
     });
+  }
+
+  private intelligenceFor(path: string | null): Extension {
+    return intelligenceExtension(
+      path,
+      path ? extensionOf(path) : "",
+      this.bridge,
+      this.settings.autocomplete,
+    );
   }
 
   private handleUpdate(update: ViewUpdate) {
@@ -79,6 +107,9 @@ export class EditorManager {
       tab.dirty = true;
       this.callbacks.onDirtyChange(path, true);
     }
+    if (update.docChanged && isLspSupported(path) && update.state.doc.length < 2_000_000) {
+      this.callbacks.onDocChange(path, update.state.doc.toString());
+    }
     if (update.selectionSet || update.docChanged) {
       const head = update.state.selection.main.head;
       const line = update.state.doc.lineAt(head);
@@ -86,10 +117,10 @@ export class EditorManager {
     }
   }
 
-  /** Reconfigure theme / wrap / tab size on every open tab. */
+  /** Reconfigure theme / wrap / tab size / intelligence on every open tab. */
   applySettings(settings: Settings) {
     this.settings = settings;
-    const effects = [
+    const baseEffects = [
       this.themeCompartment.reconfigure(themeExtension(settings)),
       this.wrapCompartment.reconfigure(
         settings.wordWrap ? EditorView.lineWrapping : [],
@@ -97,6 +128,10 @@ export class EditorManager {
       this.tabSizeCompartment.reconfigure(EditorState.tabSize.of(settings.tabSize)),
     ];
     for (const tab of this.tabs.values()) {
+      const effects = [
+        ...baseEffects,
+        this.intelligenceCompartment.reconfigure(this.intelligenceFor(tab.path)),
+      ];
       tab.state = tab.state.update({ effects }).state;
     }
     if (this.activePath) {
@@ -162,7 +197,7 @@ export class EditorManager {
     const tab: Tab = {
       path,
       name,
-      state: this.makeState(content),
+      state: this.makeState(content, [], path),
       languageExt: [],
       dirty: false,
       modifiedMs,
@@ -203,7 +238,13 @@ export class EditorManager {
   setContent(path: string, content: string, modifiedMs: number) {
     const tab = this.tabs.get(path);
     if (!tab) return;
-    const state = this.makeState(content, tab.languageExt);
+    let state = this.makeState(content, tab.languageExt, path);
+    const stored = this.diagnostics.get(path);
+    if (stored?.length) {
+      state = state.update(
+        setDiagnostics(state, this.toDiagnostics(state, stored)),
+      ).state;
+    }
     tab.state = state;
     tab.dirty = false;
     tab.external = false;
@@ -213,6 +254,57 @@ export class EditorManager {
       this.view.scrollDOM.scrollTop = tab.scrollTop;
     }
     this.callbacks.onDirtyChange(path, false);
+  }
+
+  private toDiagnostics(state: EditorState, items: LspDiagnostic[]): Diagnostic[] {
+    const doc = state.doc;
+    const result: Diagnostic[] = [];
+    for (const item of items) {
+      const startLine = doc.line(
+        Math.min(doc.lines, Math.max(1, item.range.start.line + 1)),
+      );
+      const endLine = doc.line(
+        Math.min(doc.lines, Math.max(1, item.range.end.line + 1)),
+      );
+      const from = Math.min(
+        startLine.to,
+        startLine.from + Math.max(0, item.range.start.character),
+      );
+      const to = Math.min(
+        endLine.to,
+        endLine.from + Math.max(0, item.range.end.character),
+      );
+      if (to < from) continue;
+      const severity =
+        item.severity === 1
+          ? "error"
+          : item.severity === 2
+            ? "warning"
+            : item.severity === 4
+              ? "hint"
+              : "info";
+      result.push({
+        from,
+        to,
+        severity,
+        message: item.message,
+        source: item.source,
+      });
+    }
+    return result;
+  }
+
+  /** Apply diagnostics published by a language server for one path. */
+  applyDiagnostics(path: string, items: LspDiagnostic[]) {
+    this.diagnostics.set(path, items);
+    const tab = this.tabs.get(path);
+    if (!tab) return;
+    const spec = setDiagnostics(tab.state, this.toDiagnostics(tab.state, items));
+    if (this.activePath === path) {
+      this.view.dispatch(spec);
+    } else {
+      tab.state = tab.state.update(spec).state;
+    }
   }
 
   setExternal(path: string, external: boolean) {
@@ -227,6 +319,7 @@ export class EditorManager {
     if (index === -1) return;
     const wasActive = this.activePath === path;
     this.tabs.delete(path);
+    this.diagnostics.delete(path);
     this.order.splice(index, 1);
 
     if (!wasActive) return;
