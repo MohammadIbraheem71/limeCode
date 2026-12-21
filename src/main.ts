@@ -2,8 +2,10 @@ import "./styles.css";
 
 import { confirm, open, save } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
+import { openSearchPanel } from "@codemirror/search";
 
 import { EditorManager, type Tab } from "./editor";
+import { FileIndex } from "./fileindex";
 import { readFile, startupTarget, statPath, watchWorkspace, writeFile } from "./fs";
 import { basename, languageName } from "./lang";
 import { LspBridge, lspLanguageId, type LspStatus } from "./lsp";
@@ -15,6 +17,7 @@ import {
 } from "./settings";
 import type { FsChange } from "./types";
 import { FileTree } from "./ui/filetree";
+import { Palette, type PaletteItem } from "./ui/palette";
 import { initSettingsUI } from "./ui/settings";
 import { renderTabbar } from "./ui/tabbar";
 import { toast } from "./ui/toast";
@@ -49,6 +52,7 @@ lsp.onDiagnostics = (path, diagnostics) => {
 };
 
 const tree = new FileTree(treeEl, (path) => void openPath(path));
+const fileIndex = new FileIndex();
 
 const editor = new EditorManager(editorEl, {
   onDirtyChange() {
@@ -65,6 +69,8 @@ const editor = new EditorManager(editorEl, {
     lsp.change(path, content);
   },
 }, settings, lsp);
+
+const palette = new Palette(() => editor.focus());
 
 function applySettings(next: Settings, persist = true) {
   settings = next;
@@ -157,6 +163,7 @@ async function openPath(path: string) {
 
 async function setWorkspace(folder: string) {
   workspaceRoot = folder;
+  fileIndex.setRoot(folder);
   rootName = basename(folder) || folder;
   workspaceNameEl.textContent = rootName;
   statusLeft.textContent = rootName;
@@ -178,6 +185,36 @@ async function openFolder() {
 function parentDir(path: string): string {
   const index = path.lastIndexOf("/");
   return index > 0 ? path.slice(0, index) : "/";
+}
+
+function goToFile(): void {
+  const items: PaletteItem[] = fileIndex.all.map((relative) => ({
+    label: relative,
+    detail: relative.includes("/") ? relative.slice(0, relative.lastIndexOf("/")) : undefined,
+    run: () => void openPath(fileIndex.resolve(relative)),
+  }));
+  palette.open(items, "Go to file…");
+}
+
+function showCommands(): void {
+  const items: PaletteItem[] = [
+    { label: "Go to File", detail: "Ctrl+P", run: goToFile },
+    { label: "Open Folder", detail: "Ctrl+O", run: () => void openFolder() },
+    { label: "Save", detail: "Ctrl+S", run: () => void saveActive() },
+    { label: "Save As", detail: "Ctrl+Shift+S", run: () => void saveActive(true) },
+    { label: "Close Tab", detail: "Ctrl+W", run: () => {
+      const active = editor.active;
+      if (active) void closeTab(active.path);
+    } },
+    { label: "Find", detail: "Ctrl+F", run: () => openSearchPanel(editor.view) },
+    { label: "Toggle Sidebar", detail: "Ctrl+B", run: toggleSidebar },
+    { label: "Toggle Theme", run: () => applySettings({
+      ...settings,
+      theme: settings.theme === "dark" ? "light" : "dark",
+    }) },
+    { label: "Settings", detail: "Ctrl+,", run: () => settingsUi.open() },
+  ];
+  palette.open(items, "Type a command…");
 }
 
 async function boot() {
@@ -259,6 +296,7 @@ async function applyChanges() {
   const changed = [...pending];
   pending.clear();
   await tree.refresh();
+  fileIndex.scheduleRebuild();
 
   for (const tab of editor.list()) {
     if (!changed.includes(tab.path)) continue;
@@ -311,6 +349,8 @@ function toggleSidebar() {
 // ---- Keybindings ---------------------------------------------------------
 
 window.addEventListener("keydown", (event) => {
+  if (palette.isOpen || event.defaultPrevented) return;
+
   if (event.key === "Tab" && (event.ctrlKey || event.metaKey) && !event.altKey) {
     event.preventDefault();
     editor.cycle(event.shiftKey ? -1 : 1);
@@ -328,6 +368,15 @@ window.addEventListener("keydown", (event) => {
     case "o":
       event.preventDefault();
       void openFolder();
+      break;
+    case "p":
+      event.preventDefault();
+      if (event.shiftKey) showCommands();
+      else goToFile();
+      break;
+    case "f":
+      event.preventDefault();
+      openSearchPanel(editor.view);
       break;
     case "w": {
       event.preventDefault();

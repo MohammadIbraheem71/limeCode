@@ -3,6 +3,9 @@ import type { FileContents, FsEntry, StartupTarget } from "./types";
 
 export const listDir = (path: string) => invoke<FsEntry[]>("list_dir", { path });
 
+export const indexWorkspace = (path: string) =>
+  invoke<string[]>("index_workspace", { path });
+
 export const readFile = (path: string) => invoke<FileContents>("read_file", { path });
 
 export const writeFile = (path: string, content: string) =>

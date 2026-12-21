@@ -15,6 +15,7 @@ pub fn run() {
         .manage(LspManager::new())
         .invoke_handler(tauri::generate_handler![
             fs::list_dir,
+            fs::index_workspace,
             fs::read_file,
             fs::write_file,
             fs::stat_path,

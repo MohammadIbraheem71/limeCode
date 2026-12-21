@@ -92,6 +92,52 @@ fn list_dir_blocking(path: &str) -> Result<Vec<FsEntry>, String> {
     Ok(entries)
 }
 
+/// Full-file index used by the Ctrl+P palette. Capped so huge repositories
+/// never make the index slower than a plain directory walk.
+const MAX_INDEX_FILES: usize = 20_000;
+
+#[tauri::command]
+pub async fn index_workspace(path: String) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || index_workspace_blocking(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn index_workspace_blocking(path: &str) -> Result<Vec<String>, String> {
+    let root = Path::new(path);
+    let mut builder = ignore::WalkBuilder::new(root);
+    builder
+        .hidden(true)
+        .parents(true)
+        .git_ignore(true)
+        .git_global(true)
+        .git_exclude(true)
+        .require_git(false)
+        .follow_links(false);
+
+    let mut files = Vec::new();
+    for result in builder.build() {
+        let entry = result.map_err(|e| e.to_string())?;
+        if !entry
+            .file_type()
+            .map(|kind| kind.is_file())
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy();
+        if should_skip(&name) {
+            continue;
+        }
+        let relative = entry.path().strip_prefix(root).unwrap_or(entry.path());
+        files.push(relative.to_string_lossy().replace('\\', "/"));
+        if files.len() >= MAX_INDEX_FILES {
+            break;
+        }
+    }
+    Ok(files)
+}
+
 #[tauri::command]
 pub async fn read_file(path: String) -> Result<FileContents, String> {
     tauri::async_runtime::spawn_blocking(move || {

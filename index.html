@@ -22,7 +22,8 @@
           <main id="editor"></main>
           <div id="empty-state">
             <div class="logo">lime<span>Code</span></div>
-            <div class="hint">Ctrl+O &nbsp;open a folder</div>
+            <div class="hint">Ctrl+O &nbsp;open a folder &nbsp;·&nbsp; Ctrl+P &nbsp;go to file</div>
+            <div class="hint">Ctrl+Shift+P &nbsp;commands &nbsp;·&nbsp; Ctrl+F &nbsp;find</div>
             <div class="hint">Ctrl+S &nbsp;save &nbsp;·&nbsp; Ctrl+W &nbsp;close tab &nbsp;·&nbsp; Ctrl+B &nbsp;sidebar</div>
           </div>
         </div>
@@ -34,6 +35,7 @@
           <span id="status-lsp" class="hidden"></span>
           <span id="status-lang">Plain Text</span>
           <span id="status-pos">Ln 1, Col 1</span>
+          <span id="status-encoding">UTF-8</span>
           <button id="settings-btn" title="Settings (Ctrl+,)" aria-label="Settings">⚙</button>
         </span>
       </footer>
@@ -70,6 +72,18 @@
             <input id="set-autocomplete" type="checkbox" />
           </label>
         </div>
+      </div>
+    </div>
+
+    <div id="palette" class="hidden">
+      <div class="palette-panel" role="dialog" aria-label="Quick open">
+        <div class="palette-input-row">
+          <span class="palette-glyph">⌕</span>
+          <input id="palette-input" type="text" autocomplete="off" spellcheck="false" />
+          <span id="palette-count"></span>
+        </div>
+        <div id="palette-list"></div>
+        <div class="palette-footer">↑↓ navigate &nbsp;·&nbsp; Enter select &nbsp;·&nbsp; Esc close</div>
       </div>
     </div>
 

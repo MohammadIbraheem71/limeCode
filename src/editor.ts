@@ -1,6 +1,7 @@
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, type ViewUpdate } from "@codemirror/view";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
+import { search } from "@codemirror/search";
 import { basicSetup } from "codemirror";
 import { oneDark } from "@codemirror/theme-one-dark";
 
@@ -74,6 +75,7 @@ export class EditorManager {
       doc,
       extensions: [
         basicSetup,
+        search({ top: true }),
         this.themeCompartment.of(themeExtension(this.settings)),
         this.wrapCompartment.of(
           this.settings.wordWrap ? EditorView.lineWrapping : [],

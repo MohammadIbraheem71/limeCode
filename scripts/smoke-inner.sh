@@ -74,10 +74,20 @@ diagnostic_pixels() {
     -format '%[fx:mean*w*h]' info: 2>/dev/null | cut -d. -f1
 }
 
+light_pixels() {
+  convert "$1" -crop 900x500+450+150 +repage -format '%[fx:mean*w*h]' info: 2>/dev/null | cut -d. -f1
+}
+
 ocr_dark_editor() {
   convert "$1" -crop 780x300+450+250 +repage -resize 400% \
     -colorspace Gray -negate -threshold 55% png:- 2>/dev/null |
     tesseract stdin stdout --psm 6 2>/dev/null
+}
+
+ocr_dark_band() {
+  convert "$1" -crop 1000x120+200+100 +repage -resize 300% \
+    -colorspace Gray -negate -threshold 55% png:- 2>/dev/null |
+    tesseract stdin stdout --psm 11 2>/dev/null
 }
 
 # Tauri registers a tiny 10x10 helper window with the same name as the app.
@@ -206,6 +216,73 @@ echo "--- OCR run 6 (external change reload) ---"
 ocr_dark_editor /app/artifacts/06-watcher.png | tee /tmp/ocr6.txt
 echo "--- end OCR ---"
 finish
+
+# --- Run 4: navigation palette, fuzzy open, commands, find ------------------
+dark_theme
+mkdir -p /tmp/smoke-ws/src
+cat >/tmp/smoke-ws/.gitignore <<'FIXTURE'
+ignored.rs
+FIXTURE
+cat >/tmp/smoke-ws/src/main.rs <<'FIXTURE'
+fn main() {}
+FIXTURE
+cat >/tmp/smoke-ws/src/config.rs <<'FIXTURE'
+// CONFIG MARKER
+pub fn config() {}
+FIXTURE
+cat >/tmp/smoke-ws/README.md <<'FIXTURE'
+# smoke workspace
+FIXTURE
+if ! PATH="$BASE_PATH" launch "$APP" /tmp/smoke-ws; then
+  bail "no window on run 4"
+fi
+
+xdotool key --clearmodifiers ctrl+p
+sleep 0.6
+xdotool type --delay 30 'cfg'
+sleep 1.1
+capture /app/artifacts/07-palette-files.png
+echo "--- OCR run 7 (quick open) ---"
+ocr /app/artifacts/07-palette-files.png | tee /tmp/ocr7.txt
+echo "--- end OCR ---"
+
+xdotool key --clearmodifiers Return
+sleep 1.2
+capture /app/artifacts/08-fuzzy-open.png
+echo "--- OCR run 8 (fuzzy open result) ---"
+ocr_dark_band /app/artifacts/08-fuzzy-open.png | tee /tmp/ocr8.txt
+echo "--- end OCR ---"
+
+xdotool key --clearmodifiers ctrl+shift+p
+sleep 0.6
+xdotool type --delay 25 'toggle theme'
+sleep 1.1
+capture /app/artifacts/09-palette-commands.png
+echo "--- OCR run 9 (command palette) ---"
+ocr /app/artifacts/09-palette-commands.png | tee /tmp/ocr9.txt
+echo "--- end OCR ---"
+
+xdotool key --clearmodifiers Return
+sleep 1.2
+capture /app/artifacts/10-theme-toggled.png
+echo "--- OCR run 10 (theme toggled) ---"
+ocr /app/artifacts/10-theme-toggled.png | tee /tmp/ocr10.txt
+convert /app/artifacts/10-theme-toggled.png -crop 900x22+600+902 +repage \
+  -resize 800% -colorspace Gray png:- 2>/dev/null |
+  tesseract stdin stdout --psm 7 2>/dev/null | tee /tmp/ocr10-status.txt
+echo "--- end OCR ---"
+
+xdotool windowactivate --sync "$WID" 2>/dev/null || true
+xdotool mousemove --window "$WID" 600 400 click 1
+xdotool key --clearmodifiers ctrl+f
+sleep 0.7
+xdotool type --delay 25 'CONFIG MARKER'
+sleep 1.1
+capture /app/artifacts/11-search.png
+echo "--- OCR run 11 (search panel) ---"
+ocr_dark_band /app/artifacts/11-search.png | tee /tmp/ocr11.txt
+echo "--- end OCR ---"
+finish
 kill "$WM_PID" "$XVFB_PID" 2>/dev/null || true
 
 lsp_red=$(diagnostic_pixels /app/artifacts/01-lsp-ready.png)
@@ -216,6 +293,12 @@ echo "mock hover text (LSP): $(grep -ci 'limeMockHover' /tmp/ocr3.txt)"
 echo "fallback word completion: $(grep -ci 'greeting' /tmp/ocr4.txt)"
 echo "external change reload: $(grep -ciE 'extern|esxtern|esxterdal' /tmp/ocr6.txt)"
 echo "diagnostic underline pixels (lsp=$lsp_red fallback=$fallback_red)"
+echo "quick-open candidates (fuzzy): $(grep -ci 'config.rs' /tmp/ocr7.txt)"
+echo "fuzzy open result: $(grep -ci 'MARKER' /tmp/ocr8.txt)"
+echo "command palette entry: $(grep -ci 'toggle theme' /tmp/ocr9.txt)"
+echo "theme toggled to light: $(light_pixels /app/artifacts/10-theme-toggled.png)"
+echo "find panel controls: $(grep -ci 'replace' /tmp/ocr11.txt)"
+echo "status encoding: $(grep -ci 'utf' /tmp/ocr10-status.txt)"
 
 ok=1
 [ "$(grep -ci 'limeMock' /tmp/ocr2.txt)" -ge 1 ] || { echo "FAIL: LSP completion"; ok=0; }
@@ -225,5 +308,11 @@ ok=1
 [ "$(grep -ciE 'extern|esxtern|esxterdal' /tmp/ocr6.txt)" -ge 1 ] || { echo "FAIL: watcher"; ok=0; }
 [ "$lsp_red" -ge 20 ] || { echo "FAIL: diagnostic underline"; ok=0; }
 [ "$fallback_red" -le 10 ] || { echo "FAIL: false diagnostic offline"; ok=0; }
+[ "$(grep -ci 'config.rs' /tmp/ocr7.txt)" -ge 1 ] || { echo "FAIL: quick open index"; ok=0; }
+[ "$(grep -ci 'MARKER' /tmp/ocr8.txt)" -ge 1 ] || { echo "FAIL: fuzzy open"; ok=0; }
+[ "$(grep -ci 'toggle theme' /tmp/ocr9.txt)" -ge 1 ] || { echo "FAIL: command palette"; ok=0; }
+[ "$(light_pixels /app/artifacts/10-theme-toggled.png)" -ge 300000 ] || { echo "FAIL: theme command"; ok=0; }
+[ "$(grep -ci 'replace' /tmp/ocr11.txt)" -ge 1 ] || { echo "FAIL: find panel"; ok=0; }
+[ "$(grep -ci 'utf' /tmp/ocr10-status.txt)" -ge 1 ] || { echo "FAIL: encoding status"; ok=0; }
 [ "$ok" = 1 ] || exit 1
 echo "SMOKE PASS"
